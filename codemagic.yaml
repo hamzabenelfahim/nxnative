@@ -67,3 +67,39 @@ workflows:
     artifacts:
       - logs/*.log
       - DmIOS-smoke.app.zip
+  placeholder-app:
+    name: Placeholder iOS app (exact-size zero modules, generic)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      groups:
+        - placeholder_layout
+      vars:
+        DM_IOS_RENDERER: legacy
+        DM_LEGACY_TARGET: a10x
+        DM_GAME: 010015100B514000
+        DM_SMOKE_MODULES: main subsdk0 sdk
+        DM_SMOKE_DISPLAY_NAME: Racing Rally
+    scripts:
+      - name: Toolchain versions
+        script: |
+          xcodebuild -version
+          python3 --version
+      - name: Install build tools
+        script: |
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          brew install xcodegen zstd glslang
+          python3 -m pip install lz4 "capstone>=5,<6" fonttools nsz zbic
+      - name: Metal toolchain component
+        script: xcodebuild -downloadComponent MetalToolchain || true
+      - name: Build placeholder iOS app
+        script: |
+          set -o pipefail
+          mkdir -p logs
+          python3 dm/ios/tools/build_smoke.py --output "$HOME/ios-placeholder" 2>&1 | tee logs/ios-placeholder.log
+      - name: Package placeholder app
+        script: ditto -c -k --keepParent "$HOME/ios-placeholder/derived/Build/Products/Release-iphoneos/DmIOS.app" DmIOS-placeholder.app.zip && ls -lh DmIOS-placeholder.app.zip
+    artifacts:
+      - logs/*.log
+      - DmIOS-placeholder.app.zip

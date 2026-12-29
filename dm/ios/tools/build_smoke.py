@@ -44,13 +44,24 @@ def main():
     # and one patch page exercise the production Mach-O segment/link flags.
     patched = root / 'patched'
     patched.mkdir()
-    modules = profile.words('modules')
+    # Optional placeholder layout (DM_SMOKE_LAYOUT, JSON): zero-filled modules
+    # of caller-chosen sizes with caller-chosen layout offsets, so a generic
+    # app can be linked first and real modules swapped in locally afterwards.
+    # Values arrive via the environment only; nothing game-specific is in tree.
+    layout = json.loads(os.environ.get('DM_SMOKE_LAYOUT') or '{}')
+    modules = os.environ.get('DM_SMOKE_MODULES', '').split() or profile.words('modules')
     for name in modules:
-        (patched / f'{name}.patched.bin').write_bytes(bytes(0x10000))
+        spec = layout.get(name, {})
+        size = int(spec.get('size', 0x10000))
+        with open(patched / f'{name}.patched.bin', 'wb') as f:
+            f.truncate(size)
         fixups = patched / f'{name}.fixups.tsv'
-        fixups.write_text('# TEXT_END 0x4000\n# PATCH_OFF 0xc000\n'
-                          '# KEY_PAGE_OFF 0x8000\n# KEY_PAGE_SIZE 0x4000\n' +
-                          ('# ALIAS_CUT\t0x100\t1f2003d5\t00000000\n' if os.environ.get('DM_IOS_RENDERER') == 'metal4' else ''))
+        fixups.write_text(
+            f"# TEXT_END {spec.get('text_end', '0x4000')}\n"
+            f"# PATCH_OFF {spec.get('patch_off', '0xc000')}\n"
+            f"# KEY_PAGE_OFF {spec.get('key_page_off', '0x8000')}\n"
+            f"# KEY_PAGE_SIZE {spec.get('key_page_size', '0x4000')}\n" +
+            ('# ALIAS_CUT\t0x100\t1f2003d5\t00000000\n' if os.environ.get('DM_IOS_RENDERER') == 'metal4' else ''))
         shutil.copyfile(fixups, tables / fixups.name)
 
     renderer = os.environ.get('DM_IOS_RENDERER', 'legacy')
@@ -59,7 +70,8 @@ def main():
     minimum_os = '26.0' if renderer == 'metal4' else os.environ.get('DM_IOS_DEPLOYMENT_TARGET', '16.1')
     env = dict(os.environ, GAME=profile.id, DM_GAME=profile.id,
                DM_IOS_DEPLOYMENT_TARGET=minimum_os,
-               DM_BUNDLE_ID='org.nxnative.ci', DM_DISPLAY_NAME='CI build fixture',
+               DM_BUNDLE_ID=os.environ.get('DM_SMOKE_BUNDLE_ID', 'org.nxnative.ci'),
+               DM_DISPLAY_NAME=os.environ.get('DM_SMOKE_DISPLAY_NAME', 'CI build fixture'),
                DM_APP_VERSION='1.0', DM_APP_CATEGORY=profile.get('app_category'),
                DM_TEAM_ID='', DM_SCHEME_NAME='DmIOS', DM_APPICON='',
                DM_SHOW_FPS='NO', DM_LANG='en-US', DM_FORK_PATCHES='')
