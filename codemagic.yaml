@@ -62,5 +62,8 @@ workflows:
           mkdir -p logs
           python3 dm/ios/tools/build_smoke.py --output "$HOME/ios-smoke" 2>&1 | tee logs/ios-build.log
           ls -la "$HOME/ios-smoke" | tee -a logs/ios-build.log
+      - name: Package smoke app
+        script: ditto -c -k --keepParent "$HOME/ios-smoke/derived/Build/Products/Release-iphoneos/DmIOS.app" DmIOS-smoke.app.zip && ls -lh DmIOS-smoke.app.zip
     artifacts:
       - logs/*.log
+      - DmIOS-smoke.app.zip
