@@ -24,10 +24,12 @@ workflows:
         script: xcodebuild -downloadComponent MetalToolchain || true
       - name: Cross-compile host/iOS units for arm64 iOS 16.1
         script: |
+          set -o pipefail
           mkdir -p logs
           python3 scripts/check_ios17_compile.py --all-sources 2>&1 | tee logs/check-ios17-compile.log
       - name: Host unit tests (public profile)
         script: |
+          set -o pipefail
           make -C dm/host/tests GAME="$GAME" -j3 run 2>&1 | tee logs/host-tests.log
     artifacts:
       - logs/*.log
@@ -41,6 +43,7 @@ workflows:
       vars:
         DM_IOS_RENDERER: legacy
         DM_LEGACY_TARGET: a10x
+        DM_GAME: 010015100B514000
     scripts:
       - name: Toolchain versions
         script: |
@@ -55,6 +58,7 @@ workflows:
         script: xcodebuild -downloadComponent MetalToolchain || true
       - name: Build production iOS project with synthetic inputs
         script: |
+          set -o pipefail
           mkdir -p logs
           python3 dm/ios/tools/build_smoke.py --output "$HOME/ios-smoke" 2>&1 | tee logs/ios-build.log
           ls -la "$HOME/ios-smoke" | tee -a logs/ios-build.log
