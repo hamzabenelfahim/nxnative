@@ -1,0 +1,51 @@
+name: legacy-host-build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'dm/**'
+      - 'scripts/check_ios17_compile.py'
+      - '.github/workflows/legacy-host-build.yml'
+
+jobs:
+  legacy-compile:
+    name: Legacy host compile check (iOS 16.1, no game inputs)
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      DM_IOS_RENDERER: legacy
+      DM_LEGACY_TARGET: a10x
+      GAME: 010015100B514000
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Toolchain versions
+        run: |
+          xcodebuild -version
+          python3 --version
+          uname -m
+      - name: Install build tools
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+        run: |
+          brew install xcodegen zstd glslang
+          python3 -m pip install lz4 "capstone>=5,<6" fonttools nsz zbic
+      - name: Metal toolchain component
+        run: xcodebuild -downloadComponent MetalToolchain || true
+      - name: Cross-compile host/iOS units for arm64 iOS 16.1
+        run: |
+          mkdir -p logs
+          python3 scripts/check_ios17_compile.py --all-sources 2>&1 | tee logs/check-ios17-compile.log
+      - name: Host unit tests (public profile)
+        run: |
+          make -C dm/host/tests GAME="$GAME" -j3 run 2>&1 | tee logs/host-tests.log
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: legacy-host-logs
+          path: logs
+          retention-days: 14
