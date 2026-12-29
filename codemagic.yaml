@@ -1,0 +1,33 @@
+workflows:
+  legacy-host-build:
+    name: Legacy host compile check (iOS 16.1, no game inputs)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      vars:
+        DM_IOS_RENDERER: legacy
+        DM_LEGACY_TARGET: a10x
+        GAME: 010015100B514000
+    scripts:
+      - name: Toolchain versions
+        script: |
+          xcodebuild -version
+          python3 --version
+          uname -m
+      - name: Install build tools
+        script: |
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          brew install xcodegen zstd glslang
+          python3 -m pip install lz4 "capstone>=5,<6" fonttools nsz zbic
+      - name: Metal toolchain component
+        script: xcodebuild -downloadComponent MetalToolchain || true
+      - name: Cross-compile host/iOS units for arm64 iOS 16.1
+        script: |
+          mkdir -p logs
+          python3 scripts/check_ios17_compile.py --all-sources 2>&1 | tee logs/check-ios17-compile.log
+      - name: Host unit tests (public profile)
+        script: |
+          make -C dm/host/tests GAME="$GAME" -j3 run 2>&1 | tee logs/host-tests.log
+    artifacts:
+      - logs/*.log
