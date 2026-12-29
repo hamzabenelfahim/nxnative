@@ -78,7 +78,6 @@ workflows:
       vars:
         DM_IOS_RENDERER: legacy
         DM_LEGACY_TARGET: a10x
-        DM_GAME: 010015100B514000
         DM_SMOKE_MODULES: main subsdk0 sdk
         DM_SMOKE_DISPLAY_NAME: Racing Rally
     scripts:
@@ -93,6 +92,12 @@ workflows:
           python3 -m pip install lz4 "capstone>=5,<6" fonttools nsz zbic
       - name: Metal toolchain component
         script: xcodebuild -downloadComponent MetalToolchain || true
+      - name: Stage secret profile
+        script: |
+          mkdir -p "dm/games/$DM_PROFILE_ID"
+          printf %s "$DM_PROFILE_TSV_B64" | base64 -d > "dm/games/$DM_PROFILE_ID/game.tsv"
+          printf %s "$DM_PROFILE_ENV_B64" | base64 -d > "dm/games/$DM_PROFILE_ID/ios.env"
+          echo "DM_GAME=$DM_PROFILE_ID" >> "$CM_ENV"
       - name: Build placeholder iOS app
         script: |
           set -o pipefail
