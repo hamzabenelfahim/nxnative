@@ -31,3 +31,32 @@ workflows:
           make -C dm/host/tests GAME="$GAME" -j3 run 2>&1 | tee logs/host-tests.log
     artifacts:
       - logs/*.log
+
+  ios-app-smoke:
+    name: Unsigned iOS app (synthetic modules, Swift and link)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      vars:
+        DM_IOS_RENDERER: legacy
+        DM_LEGACY_TARGET: a10x
+    scripts:
+      - name: Toolchain versions
+        script: |
+          xcodebuild -version
+          python3 --version
+      - name: Install build tools
+        script: |
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          brew install xcodegen zstd glslang
+          python3 -m pip install lz4 "capstone>=5,<6" fonttools nsz zbic
+      - name: Metal toolchain component
+        script: xcodebuild -downloadComponent MetalToolchain || true
+      - name: Build production iOS project with synthetic inputs
+        script: |
+          mkdir -p logs
+          python3 dm/ios/tools/build_smoke.py --output "$HOME/ios-smoke" 2>&1 | tee logs/ios-build.log
+          ls -la "$HOME/ios-smoke" | tee -a logs/ios-build.log
+    artifacts:
+      - logs/*.log
