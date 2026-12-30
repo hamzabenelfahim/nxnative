@@ -4302,6 +4302,10 @@ static NvShader *shader_load(NSString *pc, int stage) {
                 integerLib = lib_from_file([folder stringByAppendingPathComponent:[pc stringByAppendingString:@"x.metallib"]], &e);
 #endif
             o->fn_u = [integerLib newFunctionWithName:j[@"entry_u"]];
+            if (!o->fn_u) {   // foreign-chain packs keep integer entry in the _bx sibling
+                id<MTLLibrary> side = lib_from_file([folder stringByAppendingPathComponent:[pc stringByAppendingString:@"x.metallib"]], &e);
+                if (side) o->fn_u = [side newFunctionWithName:j[@"entry_u"]];
+            }
             if (o->fn_u.functionConstantsDictionary.count)
                 o->fn_u = [integerLib newFunctionWithName:j[@"entry_u"] constantValues:[MTLFunctionConstantValues new] error:&e];
             if (!o->fn_u) MLOG("[RED] Shader %s integer-output entry %s unavailable: %s", pc.UTF8String,
@@ -5349,6 +5353,12 @@ static id<MTLFunction> nonpoint_vertex(NvShader *vs, NSError **error) {
                     }
                 }
                 if (vs->nonpoint_fn) MLOG("Non-point vertex variant %s entry=%s compiled in %.1fms; original point/TF entry retained", vs->key, vs->fn.name.UTF8String, (CFAbsoluteTimeGetCurrent() - t0) * 1000);
+            }
+            if (!vs->nonpoint_fn && NSProcessInfo.processInfo.environment[@"DM_SHADER_CHAIN_ACCEPT"].length) {
+                // Foreign-chain experiment: no non-point source exists; try the
+                // original vertex entry as-is for non-point pipelines.
+                vs->nonpoint_fn = vs->fn;
+                MLOG("Non-point vertex variant %s: foreign-chain fallback to original entry", vs->key);
             }
             if (!vs->nonpoint_fn) {
                 vs->nonpoint_error = e;
