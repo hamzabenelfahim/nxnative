@@ -4192,7 +4192,12 @@ static NvShader *shader_load(NSString *pc, int stage) {
     }
     id<MTLLibrary> lib = lib_from_file(lp, &e);
     if (!lib || !j) { MLOG("【红】加载着色器失败 %s：%s", pc.UTF8String, e ? e.localizedDescription.UTF8String : "无反射 json"); return nil; }
-    if (![j[@"chain"] isEqual:expected] || (folder != g_msl_dir && ![j[@"key"] isEqual:pc])) {
+    // Experiment opt-in: DM_SHADER_CHAIN_ACCEPT=<chain> also accepts shader
+    // libraries stamped with that foreign chain (metallib-reuse spike). The
+    // libraries stay labelled with their real chain; nothing is relabelled.
+    NSString *accept = NSProcessInfo.processInfo.environment[@"DM_SHADER_CHAIN_ACCEPT"];
+    BOOL chain_ok = [j[@"chain"] isEqual:expected] || (accept.length && [j[@"chain"] isEqual:accept]);
+    if (!chain_ok || (folder != g_msl_dir && ![j[@"key"] isEqual:pc])) {
         MLOG("[RED] Shader %s metadata mismatch, expected chain %s", pc.UTF8String, expected.UTF8String);
         return nil;
     }
